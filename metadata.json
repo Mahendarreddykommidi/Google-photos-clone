@@ -1,0 +1,6 @@
+{
+  "name": "Lumina Photos",
+  "description": "A polished Google Photos-inspired photo library with cloud persistence, Google Sign-In, albums, memories, sharing, and live Gemini AI semantic search.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

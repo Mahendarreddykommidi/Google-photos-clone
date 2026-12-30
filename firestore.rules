@@ -1,0 +1,333 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isReqStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isReqStr(data.displayName, 1, 120)
+        && isStr(data.email, 200)
+        && isStr(data.photoURL, 500)
+        && data.storageQuotaBytes is number
+        && data.storageQuotaBytes >= 1048576
+        && data.storageQuotaBytes <= 1099511627776
+        && data.demoSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.theme in ['light', 'dark', 'system']
+        && data.uploadQuality in ['original', 'storage_saver']
+        && data.autoAiTagging is bool
+        && data.defaultShareVisibility in ['public', 'private']
+        && data.notifyUploads is bool
+        && data.notifyShared is bool
+        && data.notifyStorage is bool
+        && isValidStringList(data.recentSearches, 12)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoto(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isReqStr(data.filename, 1, 255)
+        && isStr(data.title, 200)
+        && data.mediaType in ['photo', 'video']
+        && isReqStr(data.mimeType, 1, 100)
+        && isReqStr(data.storageUrl, 1, 500)
+        && isReqStr(data.thumbnailUrl, 1, 500)
+        && isStr(data.storageKey, 200)
+        && data.sizeBytes is number
+        && data.sizeBytes >= 0
+        && data.sizeBytes <= 524288000
+        && data.width is number
+        && data.width >= 0
+        && data.width <= 30000
+        && data.height is number
+        && data.height >= 0
+        && data.height <= 30000
+        && isStr(data.sha256Hash, 128)
+        && isReqStr(data.capturedAt, 4, 64)
+        && isStr(data.location, 200)
+        && isStr(data.category, 60)
+        && isStr(data.caption, 600)
+        && isValidStringList(data.tags, 25)
+        && isStr(data.cameraInfo, 160)
+        && isStr(data.exifSummary, 200)
+        && data.isFavorite is bool
+        && data.isArchived is bool
+        && data.isTrashed is bool
+        && isStr(data.trashedAt, 64)
+        && data.rotationDeg in [0, 90, 180, 270]
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlbum(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isReqStr(data.title, 1, 120)
+        && isStr(data.description, 500)
+        && isStr(data.coverPhotoUrl, 500)
+        && isStr(data.coverPhotoId, 128)
+        && data.photoCount is number
+        && data.photoCount >= 0
+        && data.photoCount <= 100000
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlbumPhoto(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.albumId)
+        && isValidId(data.photoId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFaceGroup(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isReqStr(data.name, 1, 100)
+        && data.kind in ['person', 'pet']
+        && isStr(data.coverPhotoUrl, 500)
+        && isValidStringList(data.photoIds, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedLink(data, tokenParam) {
+      return data.token is string
+        && isValidId(data.token)
+        && data.token == tokenParam
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.targetType in ['photo', 'album']
+        && isValidId(data.targetId)
+        && isReqStr(data.title, 1, 200)
+        && data.accessMode in ['public', 'private']
+        && isStr(data.expiresAt, 64)
+        && data.isRevoked is bool
+        && isValidStringList(data.previewUrls, 24)
+        && isStr(data.previewMeta, 240)
+        && data.viewCount is number
+        && data.viewCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profiles (PII isolated to owner only; no listing)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'storageQuotaBytes', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'storageQuotaBytes', 'demoSeeded', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'demoSeeded', 'updatedAt']);
+      allow delete: if false;
+
+      // 2. User Settings subcollection
+      match /settings/{settingId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(settingId) && userId == request.auth.uid;
+        allow list: if false;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(settingId)
+          && userId == request.auth.uid
+          && incoming().keys().hasAll(['ownerId', 'theme', 'uploadQuality', 'autoAiTagging', 'defaultShareVisibility', 'notifyUploads', 'notifyShared', 'notifyStorage', 'recentSearches', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'theme', 'uploadQuality', 'autoAiTagging', 'defaultShareVisibility', 'notifyUploads', 'notifyShared', 'notifyStorage', 'recentSearches', 'updatedAt'])
+          && isValidUserSettings(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(settingId)
+          && userId == request.auth.uid
+          && isValidUserSettings(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'uploadQuality', 'autoAiTagging', 'defaultShareVisibility', 'notifyUploads', 'notifyShared', 'notifyStorage', 'recentSearches', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+
+    // 3. Photos & Videos
+    match /photos/{photoId} {
+      allow get: if isSignedIn() && isValidId(photoId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(photoId)
+        && incoming().keys().hasAll(['ownerId', 'filename', 'title', 'mediaType', 'mimeType', 'storageUrl', 'thumbnailUrl', 'storageKey', 'sizeBytes', 'width', 'height', 'sha256Hash', 'capturedAt', 'location', 'category', 'caption', 'tags', 'cameraInfo', 'exifSummary', 'isFavorite', 'isArchived', 'isTrashed', 'trashedAt', 'rotationDeg', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'filename', 'title', 'mediaType', 'mimeType', 'storageUrl', 'thumbnailUrl', 'storageKey', 'sizeBytes', 'width', 'height', 'sha256Hash', 'capturedAt', 'location', 'category', 'caption', 'tags', 'cameraInfo', 'exifSummary', 'isFavorite', 'isArchived', 'isTrashed', 'trashedAt', 'rotationDeg', 'createdAt', 'updatedAt'])
+        && isValidPhoto(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(photoId)
+        && isValidPhoto(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isArchived', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isTrashed', 'trashedAt', 'isArchived', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['rotationDeg', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'location', 'category', 'caption', 'tags', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(photoId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Albums
+    match /albums/{albumId} {
+      allow get: if isSignedIn() && isValidId(albumId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(albumId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'description', 'coverPhotoUrl', 'coverPhotoId', 'photoCount', 'isPublic', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'description', 'coverPhotoUrl', 'coverPhotoId', 'photoCount', 'isPublic', 'createdAt', 'updatedAt'])
+        && isValidAlbum(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(albumId)
+        && isValidAlbum(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'coverPhotoUrl', 'coverPhotoId', 'photoCount', 'isPublic', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(albumId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Album-Photo join records
+    match /albumPhotos/{linkId} {
+      allow get: if isSignedIn() && isValidId(linkId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(linkId)
+        && incoming().keys().hasAll(['ownerId', 'albumId', 'photoId', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'albumId', 'photoId', 'createdAt'])
+        && isValidAlbumPhoto(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/albums/$(incoming().albumId))
+        && get(/databases/$(database)/documents/albums/$(incoming().albumId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/photos/$(incoming().photoId))
+        && get(/databases/$(database)/documents/photos/$(incoming().photoId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(linkId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. People & Pets manual groups
+    match /faceGroups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(groupId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'kind', 'coverPhotoUrl', 'photoIds', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'kind', 'coverPhotoUrl', 'photoIds', 'createdAt', 'updatedAt'])
+        && isValidFaceGroup(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(groupId)
+        && isValidFaceGroup(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'coverPhotoUrl', 'photoIds', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(groupId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 7. Shared Links (public single-token get when accessMode == 'public' and not revoked)
+    match /sharedLinks/{token} {
+      allow get: if isValidId(token) && (
+        (existing().accessMode == 'public' && existing().isRevoked == false) ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(token)
+        && incoming().keys().hasAll(['token', 'ownerId', 'targetType', 'targetId', 'title', 'accessMode', 'expiresAt', 'isRevoked', 'previewUrls', 'previewMeta', 'viewCount', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['token', 'ownerId', 'targetType', 'targetId', 'title', 'accessMode', 'expiresAt', 'isRevoked', 'previewUrls', 'previewMeta', 'viewCount', 'createdAt', 'updatedAt'])
+        && isValidSharedLink(incoming(), token)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(token)
+        && isValidSharedLink(incoming(), token)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().token == existing().token
+        && incoming().targetType == existing().targetType
+        && incoming().targetId == existing().targetId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'accessMode', 'expiresAt', 'isRevoked', 'previewUrls', 'previewMeta', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(token) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

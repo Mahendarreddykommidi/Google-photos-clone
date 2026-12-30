@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and storage quota metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "storageQuotaBytes": { "type": "number" },
+        "demoSeeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "storageQuotaBytes", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user UI, upload, privacy, notification, and recent search preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "uploadQuality": { "type": "string", "enum": ["original", "storage_saver"] },
+        "autoAiTagging": { "type": "boolean" },
+        "defaultShareVisibility": { "type": "string", "enum": ["public", "private"] },
+        "notifyUploads": { "type": "boolean" },
+        "notifyShared": { "type": "boolean" },
+        "notifyStorage": { "type": "boolean" },
+        "recentSearches": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "theme", "uploadQuality", "autoAiTagging", "defaultShareVisibility", "notifyUploads", "notifyShared", "notifyStorage", "recentSearches", "updatedAt"]
+    },
+    "Photo": {
+      "title": "Photo",
+      "description": "Photo or video library record with metadata and Gemini tags.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "filename": { "type": "string", "maxLength": 255 },
+        "title": { "type": "string", "maxLength": 200 },
+        "mediaType": { "type": "string", "enum": ["photo", "video"] },
+        "mimeType": { "type": "string", "maxLength": 100 },
+        "storageUrl": { "type": "string", "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "storageKey": { "type": "string", "maxLength": 200 },
+        "sizeBytes": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "sha256Hash": { "type": "string", "maxLength": 128 },
+        "capturedAt": { "type": "string", "maxLength": 64 },
+        "location": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 60 },
+        "caption": { "type": "string", "maxLength": 600 },
+        "tags": { "type": "array" },
+        "cameraInfo": { "type": "string", "maxLength": 160 },
+        "exifSummary": { "type": "string", "maxLength": 200 },
+        "isFavorite": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "isTrashed": { "type": "boolean" },
+        "trashedAt": { "type": "string", "maxLength": 64 },
+        "rotationDeg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "filename", "title", "mediaType", "mimeType", "storageUrl", "thumbnailUrl", "storageKey", "sizeBytes", "width", "height", "sha256Hash", "capturedAt", "location", "category", "caption", "tags", "cameraInfo", "exifSummary", "isFavorite", "isArchived", "isTrashed", "trashedAt", "rotationDeg", "createdAt", "updatedAt"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "User-managed photo collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "coverPhotoUrl": { "type": "string", "maxLength": 500 },
+        "coverPhotoId": { "type": "string", "maxLength": 128 },
+        "photoCount": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "coverPhotoUrl", "coverPhotoId", "photoCount", "isPublic", "createdAt", "updatedAt"]
+    },
+    "AlbumPhoto": {
+      "title": "AlbumPhoto",
+      "description": "Relationship link associating a photo with an album.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "albumId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "photoId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "albumId", "photoId", "createdAt"]
+    },
+    "FaceGroup": {
+      "title": "FaceGroup",
+      "description": "Manual People & Pets group organizing photos by subject.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "kind": { "type": "string", "enum": ["person", "pet"] },
+        "coverPhotoUrl": { "type": "string", "maxLength": 500 },
+        "photoIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "kind", "coverPhotoUrl", "photoIds", "createdAt", "updatedAt"]
+    },
+    "SharedLink": {
+      "title": "SharedLink",
+      "description": "Token-gated sharing record for an individual photo or album.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["photo", "album"] },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "accessMode": { "type": "string", "enum": ["public", "private"] },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "isRevoked": { "type": "boolean" },
+        "previewUrls": { "type": "array" },
+        "previewMeta": { "type": "string", "maxLength": 240 },
+        "viewCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "ownerId", "targetType", "targetId", "title", "accessMode", "expiresAt", "isRevoked", "previewUrls", "previewMeta", "viewCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private profile document."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Owner-only user settings document."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/Photo" },
+      "description": "User-owned photo and video library records."
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "User-owned albums."
+    },
+    "/albumPhotos/{linkId}": {
+      "schema": { "$ref": "#/entities/AlbumPhoto" },
+      "description": "Join records linking albums to photos."
+    },
+    "/faceGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/FaceGroup" },
+      "description": "Manual People & Pets grouping records."
+    },
+    "/sharedLinks/{token}": {
+      "schema": { "$ref": "#/entities/SharedLink" },
+      "description": "Cryptographic share link tokens with revocable public/private access."
+    }
+  }
+}
